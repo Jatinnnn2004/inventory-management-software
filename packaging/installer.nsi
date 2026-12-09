@@ -2,6 +2,7 @@
 !include "nsDialogs.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
 
 !ifndef APP_NAME
   !define APP_NAME "Krishna Collection"
