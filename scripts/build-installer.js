@@ -192,13 +192,32 @@ async function main() {
   fs.mkdirSync(distDir, { recursive: true });
   const outExe = path.join(distDir, `${clientName.replace(/[^a-zA-Z0-9_-]/g, '')}-Setup-${version}.exe`);
 
+function findMakensis() {
+  const candidates =
+    process.platform === 'win32'
+      ? ['makensis', 'C:\\Program Files (x86)\\NSIS\\makensis.exe', 'C:\\Program Files\\NSIS\\makensis.exe']
+      : ['makensis'];
+  for (const bin of candidates) {
+    try {
+      const quoted = bin.includes(' ') ? `"${bin}"` : bin;
+      execSync(`${quoted} -VERSION`, { stdio: 'ignore' });
+      return quoted;
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
   let nsisCompiled = false;
   if (!skipCompile) {
-    try {
-      execSync('which makensis', { stdio: 'ignore' });
+    const makensisBin = findMakensis();
+    if (!makensisBin) {
+      console.log('NSIS (makensis) not found locally — staged installer files ready at:', stageDir);
+    } else {
       const nsiPath = path.join(REPO_ROOT, 'packaging', 'installer.nsi');
       const cmd = [
-        'makensis',
+        makensisBin,
         `-DAPP_NAME="${appTitle}"`,
         `-DAPP_VERSION="${version}"`,
         `-DSTAGE_DIR="${stageDir}"`,
@@ -227,8 +246,6 @@ async function main() {
           );
         }
       }
-    } catch {
-      console.log('NSIS (makensis) not found locally — staged installer files ready at:', stageDir);
     }
   }
 
