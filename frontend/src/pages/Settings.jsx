@@ -627,6 +627,7 @@ export default function Settings() {
                     label_gap_mm: '3',
                     label_vertical_gap_mm: '3',
                     label_margin_left_mm: '1',
+                    label_margin_right_mm: '1',
                     label_margin_top_mm: '0.5',
                     label_show_shop_name: 'false',
                   }))
@@ -640,12 +641,33 @@ export default function Settings() {
                 onClick={() =>
                   setSettings((p) => ({
                     ...p,
+                    label_width_mm: '35',
+                    label_height_mm: '15',
+                    label_columns: '2',
+                    label_gap_mm: '2',
+                    label_vertical_gap_mm: '3',
+                    label_margin_left_mm: '0',
+                    label_margin_right_mm: '28',
+                    label_margin_top_mm: '0.5',
+                    label_show_shop_name: 'false',
+                  }))
+                }
+              >
+                Preset: 35×15 (100mm roll, right blank)
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  setSettings((p) => ({
+                    ...p,
                     label_width_mm: '50',
                     label_height_mm: '25',
                     label_columns: '2',
                     label_gap_mm: '3',
                     label_vertical_gap_mm: '3',
                     label_margin_left_mm: '1',
+                    label_margin_right_mm: '1',
                     label_margin_top_mm: '1',
                     label_show_shop_name: 'true',
                   }))
@@ -697,6 +719,10 @@ export default function Settings() {
               <input className="input" type="number" step="0.5" value={settings.label_margin_left_mm ?? '1'} onChange={(e) => setField('label_margin_left_mm', e.target.value)} />
             </div>
             <div className="form-group">
+              <label>Right Blank Space / Margin (mm)</label>
+              <input className="input" type="number" step="0.5" min={0} value={settings.label_margin_right_mm ?? settings.label_margin_left_mm ?? '1'} onChange={(e) => setField('label_margin_right_mm', e.target.value)} />
+            </div>
+            <div className="form-group">
               <label>Top Offset (mm)</label>
               <input className="input" type="number" step="0.5" value={settings.label_margin_top_mm ?? '0.5'} onChange={(e) => setField('label_margin_top_mm', e.target.value)} />
             </div>
@@ -714,9 +740,14 @@ export default function Settings() {
                 readOnly
                 style={{ background: 'var(--soft)' }}
                 value={(
+                  Number(settings.label_margin_left_mm ?? 1) +
                   Number(settings.label_columns || 2) * Number(settings.label_width_mm || 35) +
                   Math.max(0, Number(settings.label_columns || 2) - 1) * Number(settings.label_gap_mm ?? 3) +
-                  2 * Number(settings.label_margin_left_mm ?? 1)
+                  Number(
+                    settings.label_margin_right_mm !== undefined && settings.label_margin_right_mm !== ''
+                      ? settings.label_margin_right_mm
+                      : settings.label_margin_left_mm ?? 1
+                  )
                 ).toFixed(1)}
               />
             </div>

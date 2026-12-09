@@ -169,10 +169,20 @@ function resolveLabelGeometry(settingsMap = {}) {
   const gapMm = Number(settingsMap.label_gap_mm ?? 3);
   const verticalGapMm = Number(settingsMap.label_vertical_gap_mm ?? 3);
   const marginLeftMm = Number(settingsMap.label_margin_left_mm ?? 1);
+  const hasRightMargin =
+    settingsMap.label_margin_right_mm !== undefined &&
+    settingsMap.label_margin_right_mm !== null &&
+    settingsMap.label_margin_right_mm !== '';
+  const marginRightMm = hasRightMargin
+    ? Math.max(0, Number(settingsMap.label_margin_right_mm))
+    : marginLeftMm;
   const marginTopMm = Number(settingsMap.label_margin_top_mm ?? 0.5);
   const dpi = Number(settingsMap.label_dpi || 203) === 300 ? 300 : 203;
   const rollWidthMm =
-    columns * labelWidthMm + Math.max(0, columns - 1) * gapMm + 2 * marginLeftMm;
+    marginLeftMm +
+    columns * labelWidthMm +
+    Math.max(0, columns - 1) * gapMm +
+    marginRightMm;
 
   return {
     labelWidthMm,
@@ -181,6 +191,7 @@ function resolveLabelGeometry(settingsMap = {}) {
     gapMm,
     verticalGapMm,
     marginLeftMm,
+    marginRightMm,
     marginTopMm,
     dpi,
     rollWidthMm: Number(rollWidthMm.toFixed(2)),
