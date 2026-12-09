@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import AdminDeleteModal from '../components/AdminDeleteModal';
 
 export default function Settings() {
-  const { refreshMe } = useAuth();
+  const { user: currentUser, refreshMe } = useAuth();
   const [tab, setTab] = useState('shop');
   const [settings, setSettings] = useState({});
   const [productTypes, setProductTypes] = useState([]);
@@ -33,6 +33,7 @@ export default function Settings() {
   const [recoveryPwd, setRecoveryPwd] = useState('');
   const [generatedCode, setGeneratedCode] = useState('');
   const [tempPwdInfo, setTempPwdInfo] = useState(null);
+  const [myPwd, setMyPwd] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [viewDeletedTypes, setViewDeletedTypes] = useState(false);
   const [deletedTypes, setDeletedTypes] = useState([]);
   const [selectedTypeIds, setSelectedTypeIds] = useState([]);
@@ -199,6 +200,26 @@ export default function Settings() {
     a.download = 'krishna-admin-recovery-code.txt';
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleChangeOwnPassword = async (e) => {
+    e.preventDefault();
+    if (myPwd.newPassword.length < 8) {
+      return toast.error('New password must be at least 8 characters');
+    }
+    if (myPwd.newPassword !== myPwd.confirmPassword) {
+      return toast.error('Passwords do not match');
+    }
+    try {
+      await api.post('/auth/change-password', {
+        currentPassword: myPwd.currentPassword,
+        newPassword: myPwd.newPassword,
+      });
+      setMyPwd({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      toast.success('Your admin password has been changed');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not change password');
+    }
   };
 
   const handleToggleUser = async (u) => {
@@ -913,11 +934,66 @@ export default function Settings() {
             <div className="banner-info flex-between">
               <div>
                 <strong>Temporary password for <code>{tempPwdInfo.username}</code> (shown once):</strong>{' '}
-                <code style={{ fontSize: 16 }}>{tempPwdInfo.tempPassword}</code> (user will be forced to change it on next login)
+                <code style={{ fontSize: 16, userSelect: 'all' }}>{tempPwdInfo.tempPassword}</code> (user will be forced to change it on next login)
               </div>
-              <button className="btn btn-ghost btn-sm" onClick={() => setTempPwdInfo(null)}>Dismiss</button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(tempPwdInfo.tempPassword);
+                    toast.success('Copied temporary password');
+                  }}
+                >
+                  Copy
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setTempPwdInfo(null)}>Dismiss</button>
+              </div>
             </div>
           )}
+
+          <div className="card">
+            <h3>Change My Admin Password</h3>
+            <form onSubmit={handleChangeOwnPassword} className="form-grid">
+              <div className="form-group">
+                <label>Current Password *</label>
+                <input
+                  className="input"
+                  type="password"
+                  value={myPwd.currentPassword}
+                  onChange={(e) => setMyPwd({ ...myPwd, currentPassword: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>New Password (min 8 chars) *</label>
+                <input
+                  className="input"
+                  type="password"
+                  minLength={8}
+                  value={myPwd.newPassword}
+                  onChange={(e) => setMyPwd({ ...myPwd, newPassword: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Confirm New Password *</label>
+                <input
+                  className="input"
+                  type="password"
+                  minLength={8}
+                  value={myPwd.confirmPassword}
+                  onChange={(e) => setMyPwd({ ...myPwd, confirmPassword: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="form-group" style={{ justifyContent: 'flex-end' }}>
+                <button type="submit" className="btn btn-primary">
+                  <KeyRound size={15} /> Update My Password
+                </button>
+              </div>
+            </form>
+          </div>
 
           <div className="card">
             <h3>Create Staff / Admin Login</h3>
@@ -1026,21 +1102,27 @@ export default function Settings() {
                       </td>
                       <td className="flex gap-2">
                         {!viewDeletedUsers ? (
-                          <>
-                            <button className="btn btn-secondary btn-sm" onClick={() => handleResetPassword(u)}>
-                              Reset Password
-                            </button>
-                            <button className="btn btn-secondary btn-sm" onClick={() => handleToggleUser(u)}>
-                              {u.is_active ? 'Disable' : 'Enable'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() => setDeleteTarget({ mode: 'delete', entityType: 'user', ids: [u.id], label: u.username })}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </>
+                          u.id === currentUser?.id ? (
+                            <span className="text-muted" style={{ fontSize: 12 }}>
+                              Current account (use Change My Admin Password above)
+                            </span>
+                          ) : (
+                            <>
+                              <button className="btn btn-secondary btn-sm" onClick={() => handleResetPassword(u)}>
+                                Reset Password
+                              </button>
+                              <button className="btn btn-secondary btn-sm" onClick={() => handleToggleUser(u)}>
+                                {u.is_active ? 'Disable' : 'Enable'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => setDeleteTarget({ mode: 'delete', entityType: 'user', ids: [u.id], label: u.username })}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </>
+                          )
                         ) : (
                           <>
                             <button type="button" className="btn btn-primary btn-sm" onClick={() => handleRestoreTrash('user', [u.id])}>

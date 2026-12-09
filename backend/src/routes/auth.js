@@ -555,6 +555,11 @@ router.put('/users/:id', authenticate, requireRole('admin'), (req, res) => {
 // Admin generates one-time temp password for a user (forces password change on next login)
 router.post('/users/:id/reset-password', authenticate, requireRole('admin'), (req, res) => {
   const userId = parseInt(req.params.id, 10);
+  if (userId === req.user.id) {
+    return res.status(400).json({
+      error: 'Cannot reset your own currently logged-in account with a temporary password. Use Change Password instead.',
+    });
+  }
   const db = getDb();
   const target = db.prepare(`SELECT * FROM users WHERE id = ? AND deleted_at IS NULL`).get(userId);
   if (!target) {
