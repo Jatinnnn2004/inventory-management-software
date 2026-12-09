@@ -646,8 +646,8 @@ export default function Settings() {
                     label_columns: '2',
                     label_gap_mm: '2',
                     label_vertical_gap_mm: '3',
-                    label_margin_left_mm: '0',
-                    label_margin_right_mm: '28',
+                    label_margin_left_mm: '2',
+                    label_margin_right_mm: '32',
                     label_margin_top_mm: '0.5',
                     label_show_shop_name: 'false',
                   }))
