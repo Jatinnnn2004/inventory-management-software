@@ -177,4 +177,63 @@ test('Phase 2: Settings, Product Types, Cosmetics/Jewellery/Undergarments, Stock
     assert.equal(pieceLookup.status, 200);
     assert.equal(pieceLookup.data.piece.piece_barcode, pieces[0].piece_barcode);
   });
+
+  await t.test('Undergarments support mixed existing QR/barcode and auto-generated variants, plus duplicate 409 check', async () => {
+    const typesRes = await srv.request('GET', '/api/settings/product-types', { token: adminToken });
+    const ugType = typesRes.data.productTypes.find((x) => x.slug === 'undergarments');
+
+    const res = await srv.request('POST', '/api/purchases/merged', {
+      token: adminToken,
+      body: {
+        bill_type: 'gst',
+        lines: [
+          {
+            product_type_id: ugType.id,
+            name: 'Enamor QR Bra',
+            brand: 'Enamor',
+            cost_price: 300,
+            mrp: 699,
+            selling_price: 599,
+            variants: [
+              { size: '34B', colour: 'Black', barcode: 'ENAMOR-QR-34B-BLK', stock_qty: 3 },
+              { size: '36B', colour: 'Skin', stock_qty: 2 },
+            ],
+          },
+        ],
+      },
+    });
+    assert.equal(res.status, 201);
+    const createdVars = res.data.products[0].variants;
+    assert.equal(createdVars[0].barcode, 'ENAMOR-QR-34B-BLK');
+    assert.ok(createdVars[1].barcode && createdVars[1].barcode !== 'ENAMOR-QR-34B-BLK');
+
+    // Duplicate QR across variants or existing DB returns 409
+    const dupRes = await srv.request('POST', '/api/purchases/merged', {
+      token: adminToken,
+      body: {
+        bill_type: 'gst',
+        lines: [
+          {
+            product_type_id: ugType.id,
+            name: 'Duplicate QR Bra',
+            cost_price: 300,
+            mrp: 699,
+            selling_price: 599,
+            variants: [{ size: '34B', colour: 'Black', barcode: 'ENAMOR-QR-34B-BLK', stock_qty: 1 }],
+          },
+        ],
+      },
+    });
+    assert.equal(dupRes.status, 409);
+
+    // Edit variant barcode via PUT
+    const updRes = await srv.request('PUT', `/api/products/${res.data.products[0].id}`, {
+      token: adminToken,
+      body: {
+        variants: [{ id: createdVars[1].id, barcode: 'ENAMOR-QR-36B-SKN' }],
+      },
+    });
+    assert.equal(updRes.status, 200);
+    assert.equal(updRes.data.product.variants[1].barcode, 'ENAMOR-QR-36B-SKN');
+  });
 });

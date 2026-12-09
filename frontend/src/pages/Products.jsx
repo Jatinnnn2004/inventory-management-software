@@ -908,7 +908,23 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
       if (err.response?.status === 404) {
         setExistingMatch(null);
         setBarcodeChecked(true);
-        toast('New barcode — enter product details below', { icon: '✨' });
+        if (selectedType?.has_variants) {
+          setVariants((prev) => {
+            if (prev.some((x) => String(x.barcode || '').trim() === code)) {
+              toast('This QR / barcode is already in a variant row below');
+              return prev;
+            }
+            const emptyIdx = prev.findIndex((x) => !String(x.barcode || '').trim());
+            if (emptyIdx >= 0) {
+              return prev.map((x, i) => (i === emptyIdx ? { ...x, barcode: code } : x));
+            }
+            return [...prev, { size: '', colour: '', barcode: code, stock_qty: 1 }];
+          });
+          setBarcode('');
+          toast.success(`QR "${code}" added to variant row — fill size, colour & stock below`);
+        } else {
+          toast('New barcode — enter product details below', { icon: '✨' });
+        }
       } else {
         toast.error(err.response?.data?.error || 'Lookup failed');
       }
@@ -1011,12 +1027,14 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
       selling_price: Number(sellingPrice || mrp || 0),
       low_stock_alert: parseInt(lowStockAlert || '5', 10),
       gst_rate_override: gstOverride === '' ? null : Number(gstOverride),
-      barcode: selectedType?.has_manufacturer_barcode ? barcode.trim() : undefined,
+      barcode: barcode.trim() || undefined,
       qty: parseInt(stockQty || '0', 10),
       stock_qty: parseInt(stockQty || '0', 10),
       batch_no: batchNo.trim(),
       expiry_date: expiryDate.trim(),
-      variants: selectedType?.has_variants ? variants : undefined,
+      variants: selectedType?.has_variants
+        ? variants.map((v) => ({ ...v, barcode: v.barcode ? String(v.barcode).trim() : undefined }))
+        : undefined,
     };
   };
 
@@ -1229,11 +1247,15 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
             </div>
           </div>
 
-          {isCosmeticFlow && (
+          {(isCosmeticFlow || isVariantFlow) && (
             <div className="card-soft">
               <form onSubmit={checkManufacturerBarcode} className="flex gap-2" style={{ alignItems: 'flex-end' }}>
                 <div className="form-group" style={{ flex: 1 }}>
-                  <label>Scan Manufacturer Barcode First</label>
+                  <label>
+                    {isCosmeticFlow
+                      ? 'Scan Manufacturer Barcode First'
+                      : 'Already have QR / Barcode? Scan to Restock or Pre-fill Variant (optional)'}
+                  </label>
                   <input
                     ref={barcodeRef}
                     className="input"
@@ -1243,18 +1265,23 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                       setBarcodeChecked(false);
                       setExistingMatch(null);
                     }}
-                    placeholder="Scan or type barcode and press Enter..."
-                    autoFocus
+                    placeholder={
+                      isCosmeticFlow
+                        ? 'Scan or type barcode and press Enter...'
+                        : 'Optional: scan product QR / barcode to restock existing or pre-fill new variant...'
+                    }
+                    autoFocus={isCosmeticFlow}
                   />
                 </div>
                 <button type="submit" className="btn btn-primary">
-                  Check Barcode
+                  Check Barcode / QR
                 </button>
               </form>
 
               {barcodeChecked && existingMatch && (
                 <div className="banner-info mt-3">
-                  <strong>Product Already Exists:</strong> {existingMatch.product.name} (Current Stock:{' '}
+                  <strong>Product Already Exists:</strong> {existingMatch.product.name}
+                  {existingMatch.variant?.variant_label ? ` (${existingMatch.variant.variant_label})` : ''} (Current Stock:{' '}
                   <strong>{existingMatch.variant.stock_qty}</strong>)
                   <div className="form-grid mt-2">
                     <div className="form-group">
@@ -1416,6 +1443,20 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                         onChange={(e) => setStockQty(e.target.value)}
                       />
                     </div>
+                    {!isCosmeticFlow && (
+                      <div className="form-group">
+                        <label>Existing Barcode / QR (optional)</label>
+                        <input
+                          className="input"
+                          value={barcode}
+                          onChange={(e) => setBarcode(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.preventDefault();
+                          }}
+                          placeholder="Scan QR or leave blank to auto-generate"
+                        />
+                      </div>
+                    )}
                     {isCosmeticFlow && (
                       <>
                         <div className="form-group">
@@ -1587,6 +1628,7 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                           <tr>
                             <th>Size</th>
                             <th>Colour</th>
+                            <th>Existing Barcode / QR (optional)</th>
                             <th>Stock Qty</th>
                             <th></th>
                           </tr>
@@ -1614,6 +1656,21 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                                   onChange={(e) =>
                                     setVariants((p) =>
                                       p.map((x, i) => (i === idx ? { ...x, colour: e.target.value } : x))
+                                    )
+                                  }
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  className="input"
+                                  value={v.barcode || ''}
+                                  placeholder="Scan QR or auto"
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') e.preventDefault();
+                                  }}
+                                  onChange={(e) =>
+                                    setVariants((p) =>
+                                      p.map((x, i) => (i === idx ? { ...x, barcode: e.target.value } : x))
                                     )
                                   }
                                 />
@@ -1805,7 +1862,7 @@ function EditProductModal({ product, productTypes, isAdmin, onClose, onSaved }) 
                 <table>
                   <thead>
                     <tr>
-                      <th>Barcode</th>
+                      <th>Barcode / QR</th>
                       <th>Size</th>
                       <th>Colour</th>
                       <th>Selling Price</th>
@@ -1816,7 +1873,19 @@ function EditProductModal({ product, productTypes, isAdmin, onClose, onSaved }) 
                     {variants.map((v, idx) => (
                       <tr key={v.id || idx}>
                         <td>
-                          <code>{v.barcode || 'Auto'}</code>
+                          <input
+                            className="input"
+                            value={v.barcode || ''}
+                            placeholder="Scan QR or Auto"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.preventDefault();
+                            }}
+                            onChange={(e) =>
+                              setVariants((p) =>
+                                p.map((x, i) => (i === idx ? { ...x, barcode: e.target.value } : x))
+                              )
+                            }
+                          />
                         </td>
                         <td>
                           <input

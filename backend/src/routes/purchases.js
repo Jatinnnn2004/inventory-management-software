@@ -431,16 +431,22 @@ router.post('/merged', authenticate, requireInventoryAddPermission, (req, res) =
               },
             ];
 
-      if (productType.has_manufacturer_barcode) {
-        for (const v of variantsInput) {
-          if (!v.barcode || !String(v.barcode).trim()) {
-            throw Object.assign(new Error(`Barcode is required for ${productType.name}`), { status: 400 });
+      const seenBarcodes = new Set();
+      for (const v of variantsInput) {
+        const cleanCode = v.barcode ? String(v.barcode).trim() : '';
+        if (productType.has_manufacturer_barcode && !cleanCode) {
+          throw Object.assign(new Error(`Barcode is required for ${productType.name}`), { status: 400 });
+        }
+        if (cleanCode) {
+          if (seenBarcodes.has(cleanCode)) {
+            throw Object.assign(new Error(`Duplicate barcode "${cleanCode}" in product variants`), { status: 409 });
           }
+          seenBarcodes.add(cleanCode);
           const dup = db
             .prepare(`SELECT id FROM product_variants WHERE barcode = ?`)
-            .get(String(v.barcode).trim());
+            .get(cleanCode);
           if (dup) {
-            throw Object.assign(new Error(`Barcode ${v.barcode} already exists in inventory`), { status: 409 });
+            throw Object.assign(new Error(`Barcode ${cleanCode} already exists in inventory`), { status: 409 });
           }
         }
       }

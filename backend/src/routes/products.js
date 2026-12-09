@@ -383,21 +383,29 @@ router.post('/', authenticate, requireInventoryPermission('staff_can_add_invento
     }
   }
 
-  // Validate manufacturer barcode if required
-  if (productType.has_manufacturer_barcode) {
-    for (const v of variantsInput) {
-      if (!v.barcode || !String(v.barcode).trim()) {
+  // Validate supplied barcodes (required for manufacturer-barcode types, optional for generated types)
+  const seenBarcodes = new Set();
+  for (const v of variantsInput) {
+    const cleanCode = v.barcode ? String(v.barcode).trim() : '';
+    if (productType.has_manufacturer_barcode && !cleanCode) {
+      return res
+        .status(400)
+        .json({ error: `Barcode is required for ${productType.name}` });
+    }
+    if (cleanCode) {
+      if (seenBarcodes.has(cleanCode)) {
         return res
-          .status(400)
-          .json({ error: `Barcode is required for ${productType.name}` });
+          .status(409)
+          .json({ error: `Duplicate barcode "${cleanCode}" in product variants` });
       }
+      seenBarcodes.add(cleanCode);
       const existingBarcode = db
         .prepare(`SELECT id FROM product_variants WHERE barcode = ?`)
-        .get(String(v.barcode).trim());
+        .get(cleanCode);
       if (existingBarcode) {
         return res
           .status(409)
-          .json({ error: `Barcode ${v.barcode} already exists in inventory` });
+          .json({ error: `Barcode ${cleanCode} already exists in inventory` });
       }
     }
   }
@@ -571,9 +579,23 @@ router.put('/:id', authenticate, requireInventoryPermission('staff_can_edit_inve
           if (!ev) continue;
           const size = v.size !== undefined ? String(v.size).trim() : ev.size;
           const colour = v.colour !== undefined ? String(v.colour).trim() : ev.colour;
+          const nextBarcode =
+            v.barcode !== undefined && String(v.barcode).trim()
+              ? String(v.barcode).trim()
+              : ev.barcode;
+          if (nextBarcode !== ev.barcode) {
+            const clash = db
+              .prepare(`SELECT id FROM product_variants WHERE barcode = ? AND id != ?`)
+              .get(nextBarcode, ev.id);
+            if (clash) {
+              throw Object.assign(new Error(`Barcode ${nextBarcode} already exists in inventory`), {
+                status: 409,
+              });
+            }
+          }
           db.prepare(
             `UPDATE product_variants SET
-              size = ?, colour = ?, variant_label = ?, sku = ?,
+              size = ?, colour = ?, variant_label = ?, sku = ?, barcode = ?,
               cost_price = ?, mrp = ?, selling_price = ?, low_stock_alert = ?,
               batch_no = ?, expiry_date = ?, is_active = ?,
               updated_at = datetime('now', 'localtime')
@@ -583,6 +605,7 @@ router.put('/:id', authenticate, requireInventoryPermission('staff_can_edit_inve
             colour,
             buildVariantLabel(size, colour),
             v.sku !== undefined ? String(v.sku).trim() : ev.sku,
+            nextBarcode,
             isAdmin && v.cost_price !== undefined ? Number(v.cost_price) : ev.cost_price,
             v.mrp !== undefined ? Number(v.mrp) : ev.mrp,
             v.selling_price !== undefined ? Number(v.selling_price) : ev.selling_price,
@@ -596,10 +619,19 @@ router.put('/:id', authenticate, requireInventoryPermission('staff_can_edit_inve
           );
         } else {
           // New variant added during edit
+          const suppliedBarcode = v.barcode ? String(v.barcode).trim() : '';
+          if (suppliedBarcode) {
+            const clash = db
+              .prepare(`SELECT id FROM product_variants WHERE barcode = ?`)
+              .get(suppliedBarcode);
+            if (clash) {
+              throw Object.assign(new Error(`Barcode ${suppliedBarcode} already exists in inventory`), {
+                status: 409,
+              });
+            }
+          }
           const barcode =
-            v.barcode && String(v.barcode).trim()
-              ? String(v.barcode).trim()
-              : generateNextBarcode(db, productType.barcode_prefix);
+            suppliedBarcode || generateNextBarcode(db, productType.barcode_prefix);
           const qty = Math.max(0, parseInt(v.stock_qty ?? 0, 10) || 0);
           const size = String(v.size || '').trim();
           const colour = String(v.colour || '').trim();
