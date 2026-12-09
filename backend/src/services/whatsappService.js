@@ -12,6 +12,36 @@ function getAuthDir() {
   return getWhatsappAuthDir();
 }
 
+function resolveBrowserExecutablePath() {
+  const envPath = process.env.PUPPETEER_EXECUTABLE_PATH;
+  if (envPath && fs.existsSync(envPath)) return envPath;
+
+  const candidates = [];
+  if (process.platform === 'win32') {
+    const pf = process.env.ProgramFiles || 'C:\\Program Files';
+    const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    const localApp = process.env.LOCALAPPDATA || '';
+    candidates.push(
+      path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe')
+    );
+    if (localApp) {
+      candidates.push(path.join(localApp, 'Google', 'Chrome', 'Application', 'chrome.exe'));
+    }
+  } else if (process.platform === 'darwin') {
+    candidates.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+  } else {
+    candidates.push('/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser');
+  }
+
+  for (const p of candidates) {
+    if (p && fs.existsSync(p)) return p;
+  }
+  return undefined;
+}
+
 /**
  * WhatsAppService abstracts messaging behind a clean interface so the unofficial
  * `whatsapp-web.js` (LocalAuth) transport can be swapped for the official
@@ -134,17 +164,23 @@ class WhatsAppService {
       const authDir = getAuthDir();
       fs.mkdirSync(authDir, { recursive: true });
 
+      const executablePath = resolveBrowserExecutablePath();
+      const puppeteerOpts = {
+        headless: true,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-gpu',
+        ],
+      };
+      if (executablePath) {
+        puppeteerOpts.executablePath = executablePath;
+      }
+
       const client = new Client({
         authStrategy: new LocalAuth({ dataPath: authDir }),
-        puppeteer: {
-          headless: true,
-          args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu',
-          ],
-        },
+        puppeteer: puppeteerOpts,
       });
 
       client.on('qr', async (qr) => {
