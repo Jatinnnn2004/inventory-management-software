@@ -86,21 +86,21 @@ if (-not (Test-ServerHealth)) {
   exit 1
 }
 
-$ChromePaths = @(
+$ChromeExe = @(
   "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
   "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
   "$env:LocalAppData\Google\Chrome\Application\chrome.exe"
-) | Where-Object { Test-Path $_ }
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
-$EdgePaths = @(
+$EdgeExe = @(
   "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
-) | Where-Object { Test-Path $_ }
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
-if ($ChromePaths.Count -gt 0) {
-  Start-Process -FilePath $ChromePaths[0] -ArgumentList "--app=$AppUrl"
-} elseif ($EdgePaths.Count -gt 0) {
-  Start-Process -FilePath $EdgePaths[0] -ArgumentList "--app=$AppUrl"
+if ($ChromeExe) {
+  Start-Process -FilePath $ChromeExe -ArgumentList "--app=$AppUrl"
+} elseif ($EdgeExe) {
+  Start-Process -FilePath $EdgeExe -ArgumentList "--app=$AppUrl"
 } else {
   Start-Process $AppUrl
 }

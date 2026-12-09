@@ -160,12 +160,12 @@ Section "Install"
 
   ; Desktop shortcut
   ${If} $OptDesktop == "1"
-    CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "wscript.exe" '"$INSTDIR\launcher\launch.vbs"' "$INSTDIR\client\logo.ico" 0
+    CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\launcher\launch.vbs"' "$INSTDIR\client\logo.ico" 0
   ${EndIf}
 
   ; Start Menu entries
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "wscript.exe" '"$INSTDIR\launcher\launch.vbs"' "$INSTDIR\client\logo.ico" 0
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$SYSDIR\wscript.exe" '"$INSTDIR\launcher\launch.vbs"' "$INSTDIR\client\logo.ico" 0
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Restart service.lnk" "powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\launcher\restart-service.ps1"'
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Backup now.lnk" "powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\launcher\backup-now.ps1"'
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Open data folder.lnk" "explorer.exe" '"$R9"'
