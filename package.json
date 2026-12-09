@@ -1,0 +1,20 @@
+{
+  "name": "krishna-collection-pos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Krishna Collection Inventory Management + POS + Billing Software",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "seed": "npm --prefix backend run seed",
+    "reset-admin": "npm --prefix backend run reset-admin --",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test",
+    "test": "npm --prefix backend test",
+    "start": "npm --prefix backend start",
+    "gen-signing-key": "node scripts/gen-signing-key.js --write-public-key",
+    "build:update": "node scripts/build-update.js",
+    "build:installer": "node scripts/build-installer.js"
+  }
+}

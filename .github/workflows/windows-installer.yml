@@ -1,0 +1,54 @@
+name: Build Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      client:
+        description: "Client slug under /clients/<name>"
+        required: true
+        default: "krishna-collection"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.18.1"
+
+      - name: Install dependencies
+        run: |
+          npm --prefix backend ci --omit=dev
+          npm --prefix frontend ci
+
+      - name: Build frontend
+        run: npm --prefix frontend run build
+
+      - name: Verify better-sqlite3 is a valid Windows PE binary
+        shell: pwsh
+        run: |
+          $nodeFile = "backend\node_modules\better-sqlite3\build\Release\better_sqlite3.node"
+          if (-not (Test-Path $nodeFile)) { throw "Missing $nodeFile" }
+          $bytes = [System.IO.File]::ReadAllBytes($nodeFile)
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "better_sqlite3.node is NOT a valid PE binary" }
+          Write-Host "Verified PE binary: $nodeFile"
+
+      - name: Install NSIS (makensis)
+        shell: pwsh
+        run: choco install nsis -y
+
+      - name: Download portable Node 20 + WinSW & Build Setup EXE
+        shell: pwsh
+        env:
+          KC_CODESIGN_CERT: ${{ secrets.KC_CODESIGN_CERT }}
+          KC_CODESIGN_PASS: ${{ secrets.KC_CODESIGN_PASS }}
+        run: |
+          node scripts/build-installer.js --client "${{ github.event.inputs.client }}" --download-win-binaries --include-node-modules --skip-build
+
+      - name: Upload Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: krishna-collection-windows-installer
+          path: dist/*-Setup-*.exe

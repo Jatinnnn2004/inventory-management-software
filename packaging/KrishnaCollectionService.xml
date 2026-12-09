@@ -1,0 +1,21 @@
+<service>
+  <id>KrishnaCollection</id>
+  <name>Krishna Collection POS Service</name>
+  <description>Krishna Collection Inventory Management, POS Billing &amp; WhatsApp Service</description>
+  <executable>%BASE%\runtime\node.exe</executable>
+  <arguments>src\server.js</arguments>
+  <workingdirectory>%BASE%\backend</workingdirectory>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="5 sec" />
+  <onfailure action="restart" delay="15 sec" />
+  <resetfailure>1 hour</resetfailure>
+  <env name="NODE_ENV" value="production" />
+  <env name="KC_PACKAGED" value="true" />
+  <env name="KC_APP_ROOT" value="%BASE%" />
+  <env name="KC_DATA_DIR" value="%ProgramData%\KrishnaCollection" />
+  <logpath>%ProgramData%\KrishnaCollection\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>10</keepFiles>
+  </log>
+</service>
