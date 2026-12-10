@@ -88,9 +88,45 @@ async function fetchFile(url, destPath) {
   fs.writeFileSync(destPath, arr);
 }
 
+function resolveClientDir(rawClient) {
+  const clientsRoot = path.join(REPO_ROOT, 'clients');
+  const directDir = path.join(clientsRoot, rawClient);
+  if (fs.existsSync(path.join(directDir, 'config.json'))) {
+    return { slug: rawClient, dir: directDir };
+  }
+  const normalized = rawClient
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const normDir = path.join(clientsRoot, normalized);
+  if (normalized && fs.existsSync(path.join(normDir, 'config.json'))) {
+    return { slug: normalized, dir: normDir };
+  }
+  if (fs.existsSync(clientsRoot)) {
+    for (const ent of fs.readdirSync(clientsRoot, { withFileTypes: true })) {
+      if (!ent.isDirectory()) continue;
+      const cfgPath = path.join(clientsRoot, ent.name, 'config.json');
+      if (!fs.existsSync(cfgPath)) continue;
+      try {
+        const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        const candidates = [ent.name, cfg.slug, cfg.appTitle, cfg.shop_name]
+          .filter(Boolean)
+          .map((s) => String(s).trim().toLowerCase());
+        if (candidates.includes(rawClient.toLowerCase())) {
+          return { slug: ent.name, dir: path.join(clientsRoot, ent.name) };
+        }
+      } catch {
+        // ignore invalid config
+      }
+    }
+  }
+  throw new Error(`Client config not found: ${path.join(directDir, 'config.json')}`);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const clientName = String(args.client || 'krishna-collection').trim();
+  const rawClient = String(args.client || 'beauty-and-more').trim();
   const skipBuild = Boolean(args['skip-build']);
   const skipCompile = Boolean(args['skip-compile']);
   const fetchWinBinaries = Boolean(args['download-win-binaries']);
@@ -99,13 +135,10 @@ async function main() {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const version = pkg.version || '1.0.0';
 
-  const clientDir = path.join(REPO_ROOT, 'clients', clientName);
+  const { slug: clientName, dir: clientDir } = resolveClientDir(rawClient);
   const clientCfgPath = path.join(clientDir, 'config.json');
-  if (!fs.existsSync(clientCfgPath)) {
-    throw new Error(`Client config not found: ${clientCfgPath}`);
-  }
   const clientCfg = JSON.parse(fs.readFileSync(clientCfgPath, 'utf8'));
-  const appTitle = clientCfg.appTitle || 'Krishna Collection';
+  const appTitle = clientCfg.appTitle || 'Beauty & More';
 
   if (!skipBuild) {
     execSync('npm --prefix frontend run build', { cwd: REPO_ROOT, stdio: 'inherit' });

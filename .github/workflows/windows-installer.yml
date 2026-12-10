@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       client:
-        description: "Client slug under /clients/<name>"
+        description: "Client slug under /clients/<name> (e.g. beauty-and-more)"
         required: true
-        default: "krishna-collection"
+        default: "beauty-and-more"
 
 jobs:
   build-windows:
@@ -50,5 +50,5 @@ jobs:
       - name: Upload Installer Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: krishna-collection-windows-installer
+          name: beauty-and-more-windows-installer
           path: dist/*-Setup-*.exe
