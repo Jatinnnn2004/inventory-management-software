@@ -72,12 +72,26 @@ router.get('/public', authenticate, (req, res) => {
       label_gap_mm: Number(settings.label_gap_mm ?? 3),
       label_vertical_gap_mm: Number(settings.label_vertical_gap_mm ?? 3),
       label_margin_left_mm: Number(settings.label_margin_left_mm ?? 1),
+      label_margin_right_mm: Number(
+        settings.label_margin_right_mm !== undefined &&
+          settings.label_margin_right_mm !== null &&
+          settings.label_margin_right_mm !== ''
+          ? settings.label_margin_right_mm
+          : settings.label_margin_left_mm ?? 1
+      ),
       label_margin_top_mm: Number(settings.label_margin_top_mm ?? 0.5),
       label_dpi: Number(settings.label_dpi ?? 203),
       label_paper_width_mm: Number(
-        Number(settings.label_columns ?? 2) * Number(settings.label_width_mm ?? 35) +
+        Number(settings.label_margin_left_mm ?? 1) +
+          Number(settings.label_columns ?? 2) * Number(settings.label_width_mm ?? 35) +
           Math.max(0, Number(settings.label_columns ?? 2) - 1) * Number(settings.label_gap_mm ?? 3) +
-          2 * Number(settings.label_margin_left_mm ?? 1)
+          Number(
+            settings.label_margin_right_mm !== undefined &&
+              settings.label_margin_right_mm !== null &&
+              settings.label_margin_right_mm !== ''
+              ? settings.label_margin_right_mm
+              : settings.label_margin_left_mm ?? 1
+          )
       ),
       label_show_shop_name: settings.label_show_shop_name === 'true',
       label_show_product_name: settings.label_show_product_name !== 'false',
@@ -122,6 +136,7 @@ function validateSettingsPayload(updates) {
     ['label_gap_mm', 0, 50, 'Label horizontal gap must be between 0 and 50 mm'],
     ['label_vertical_gap_mm', 0, 50, 'Label vertical gap must be between 0 and 50 mm'],
     ['label_margin_left_mm', 0, 50, 'Label left offset must be >= 0'],
+    ['label_margin_right_mm', 0, 200, 'Label right blank space must be between 0 and 200 mm'],
     ['label_margin_top_mm', 0, 50, 'Label top offset must be >= 0'],
   ];
   for (const [k, min, max, msg] of numChecks) {

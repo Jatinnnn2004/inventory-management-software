@@ -287,7 +287,7 @@ class WhatsAppService {
       .replace(/\{customer\}/gi, vars.customer || 'Customer')
       .replace(/\{invoice_no\}/gi, vars.invoice_no || '')
       .replace(/\{total\}/gi, String(vars.total ?? '0'))
-      .replace(/\{shop\}/gi, vars.shop || 'KRISHNA COLLECTION');
+      .replace(/\{shop\}/gi, vars.shop || 'BEAUTY & MORE');
   }
 
   async _sendViaWwebjs(norm, text, pdfBuffer, filename) {
@@ -411,7 +411,7 @@ class WhatsAppService {
         customer: sale.customer_name || 'Customer',
         invoice_no: sale.invoice_no,
         total: Number(sale.net_paid || sale.grand_total || 0).toFixed(2),
-        shop: settings.shop_name || 'KRISHNA COLLECTION',
+        shop: settings.shop_name || 'BEAUTY & MORE',
       }
     );
 
@@ -470,7 +470,7 @@ class WhatsAppService {
         customer: ret.customer_name || 'Customer',
         invoice_no: ret.return_no,
         total: Number(ret.refund_amount || 0).toFixed(2),
-        shop: settings.shop_name || 'KRISHNA COLLECTION',
+        shop: settings.shop_name || 'BEAUTY & MORE',
       }
     );
 

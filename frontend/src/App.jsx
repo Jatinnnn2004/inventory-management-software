@@ -32,7 +32,7 @@ function ProtectedRoutes() {
   if (loading) {
     return (
       <div className="login-page">
-        <div className="card">Loading Krishna Collection...</div>
+        <div className="card">Loading Beauty &amp; More...</div>
       </div>
     );
   }

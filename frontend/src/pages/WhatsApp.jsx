@@ -202,7 +202,7 @@ export default function WhatsApp() {
                 className="input"
                 value={testMsg}
                 onChange={(e) => setTestMsg(e.target.value)}
-                placeholder="Test message from Krishna Collection POS"
+                placeholder="Test message from Beauty & More POS"
               />
             </div>
             <button type="submit" className="btn btn-primary" disabled={sendingTest}>

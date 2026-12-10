@@ -101,7 +101,7 @@ export default function Login() {
 
   const downloadCodeTxt = (code) => {
     const blob = new Blob(
-      [`Krishna Collection Admin Recovery Code\nUsername: ${fUser}\nCode: ${code}\nKeep this safe — usable once.\n`],
+      [`Beauty & More Admin Recovery Code\nUsername: ${fUser}\nCode: ${code}\nKeep this safe — usable once.\n`],
       { type: 'text/plain' }
     );
     const url = URL.createObjectURL(blob);
@@ -133,7 +133,7 @@ export default function Login() {
             <Store size={28} />
           </div>
           <h1 style={{ fontSize: 24, marginBottom: 4 }}>
-            {config?.shop_name || 'KRISHNA COLLECTION'}
+            {config?.shop_name || 'BEAUTY & MORE'}
           </h1>
           <p className="text-muted" style={{ margin: 0, fontSize: 13 }}>
             Inventory, POS &amp; Billing System

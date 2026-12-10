@@ -49,7 +49,7 @@ export default function Layout({ children }) {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <h1>{config?.shop_name || 'KRISHNA COLLECTION'}</h1>
+          <h1>{config?.shop_name || 'BEAUTY & MORE'}</h1>
           <small>{isAdmin ? 'Admin Portal' : 'Staff POS'}</small>
         </div>
 
@@ -84,7 +84,7 @@ export default function Layout({ children }) {
 
       <div className="main-area">
         <header className="topbar">
-          <h2 className="topbar-title">{activeItem?.label || 'Krishna Collection'}</h2>
+          <h2 className="topbar-title">{activeItem?.label || 'Beauty & More'}</h2>
           <div className="topbar-actions">
             <span className="badge badge-brown">
               {user?.full_name} ({user?.role})

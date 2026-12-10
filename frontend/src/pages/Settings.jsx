@@ -191,7 +191,7 @@ export default function Settings() {
   };
 
   const downloadRecoveryCode = (code) => {
-    const blob = new Blob([`Krishna Collection Admin Recovery Code\nCode: ${code}\nUsable once.\n`], {
+    const blob = new Blob([`Beauty & More Admin Recovery Code\nCode: ${code}\nUsable once.\n`], {
       type: 'text/plain',
     });
     const url = URL.createObjectURL(blob);
@@ -665,16 +665,16 @@ export default function Settings() {
                     label_width_mm: '35',
                     label_height_mm: '15',
                     label_columns: '2',
-                    label_gap_mm: '2',
-                    label_vertical_gap_mm: '3',
-                    label_margin_left_mm: '2',
-                    label_margin_right_mm: '32',
-                    label_margin_top_mm: '0.5',
+                    label_gap_mm: '0',
+                    label_vertical_gap_mm: '0',
+                    label_margin_left_mm: '0',
+                    label_margin_right_mm: '30',
+                    label_margin_top_mm: '1.5',
                     label_show_shop_name: 'false',
                   }))
                 }
               >
-                Preset: 35×15 (100mm roll, right blank)
+                Preset: 35×15 (100mm roll, 30mm tail)
               </button>
               <button
                 type="button"
@@ -701,7 +701,14 @@ export default function Settings() {
                 className="btn btn-secondary btn-sm"
                 onClick={async () => {
                   try {
-                    const res = await api.post('/labels/calibration-pdf', {}, { responseType: 'blob' });
+                    const labelOverrides = Object.fromEntries(
+                      Object.entries(settings).filter(([k]) => k.startsWith('label_'))
+                    );
+                    const res = await api.post(
+                      '/labels/calibration-pdf',
+                      { settings_override: labelOverrides },
+                      { responseType: 'blob' }
+                    );
                     const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
                     window.open(url, '_blank');
                   } catch {
@@ -755,12 +762,12 @@ export default function Settings() {
               </select>
             </div>
             <div className="form-group">
-              <label>Computed Roll Width (mm, read-only)</label>
+              <label>Computed PDF Page Size (mm, read-only)</label>
               <input
                 className="input"
                 readOnly
                 style={{ background: 'var(--soft)' }}
-                value={(
+                value={`${(
                   Number(settings.label_margin_left_mm ?? 1) +
                   Number(settings.label_columns || 2) * Number(settings.label_width_mm || 35) +
                   Math.max(0, Number(settings.label_columns || 2) - 1) * Number(settings.label_gap_mm ?? 3) +
@@ -769,7 +776,10 @@ export default function Settings() {
                       ? settings.label_margin_right_mm
                       : settings.label_margin_left_mm ?? 1
                   )
-                ).toFixed(1)}
+                ).toFixed(1)} × ${(
+                  Number(settings.label_height_mm || 15) +
+                  Number(settings.label_vertical_gap_mm ?? 3)
+                ).toFixed(1)}`}
               />
             </div>
             <div className="form-group">
@@ -1315,7 +1325,7 @@ export default function Settings() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card">
             <div className="flex-between mb-3">
-              <h3 style={{ margin: 0 }}><Info size={17} style={{ verticalAlign: 'middle', marginRight: 6 }} />About Krishna Collection POS</h3>
+              <h3 style={{ margin: 0 }}><Info size={17} style={{ verticalAlign: 'middle', marginRight: 6 }} />About Beauty &amp; More POS</h3>
               <button
                 type="button"
                 className="btn btn-secondary"

@@ -54,7 +54,7 @@ router.post('/test', authenticate, async (req, res) => {
   const settings = getSettingsMap(db);
   const text =
     message ||
-    `Test message from ${settings.shop_name || 'KRISHNA COLLECTION'} POS.`;
+    `Test message from ${settings.shop_name || 'BEAUTY & MORE'} POS.`;
   try {
     const result = await whatsappService.sendMessage({ phone, text });
     res.json({ ok: true, result });

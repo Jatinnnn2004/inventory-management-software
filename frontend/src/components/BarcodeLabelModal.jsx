@@ -263,7 +263,7 @@ export default function BarcodeLabelModal({ items: initialItems, settings, onClo
                 >
                   {settings?.label_show_shop_name === true && (
                     <div style={{ fontWeight: 700, fontSize: 8.5 }}>
-                      {settings?.shop_name || 'KRISHNA COLLECTION'}
+                      {settings?.shop_name || 'BEAUTY & MORE'}
                     </div>
                   )}
                   {settings?.label_show_product_name !== false && (

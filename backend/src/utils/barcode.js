@@ -213,7 +213,8 @@ function checkLabelBarcodeFit(value, settingsMap = {}) {
   const maxDotsPerModule = Math.floor(usableMm / (totalModules * dotMm));
   const fits = maxDotsPerModule >= minDots;
 
-  const chosenDots = fits ? maxDotsPerModule : minDots;
+  // Keep barcode bars compact at standard minimum module width instead of stretching edge-to-edge
+  const chosenDots = minDots;
   const moduleWidthMm = chosenDots * dotMm;
   const barcodeWidthMm = totalModules * moduleWidthMm;
   const quietZoneMm = (geom.labelWidthMm - barcodeWidthMm) / 2;
@@ -240,8 +241,11 @@ function drawCode128OnPdf(doc, value, labelX, y, labelWidthPt, targetHeightPt, s
   const { rects, totalModules } = encodeCode128Rects(value);
   const fit = checkLabelBarcodeFit(value, settingsMap);
 
-  // If barcode fits, use exact whole-dot module width; if oversized (when forced), scale down to fit quiet zone
-  const maxWidthPt = Math.max(20, labelWidthPt - 2 * MIN_QUIET_ZONE_MM * MM_TO_PT);
+  // Keep barcode width compact even for long scanned barcodes (at least 3mm quiet zone / <=78% label width)
+  const maxWidthPt = Math.min(
+    labelWidthPt * 0.78,
+    Math.max(20, labelWidthPt - 2 * 3.0 * MM_TO_PT)
+  );
   const exactWidthPt = fit.barcodeWidthMm * MM_TO_PT;
   const drawWidthPt = exactWidthPt <= maxWidthPt ? exactWidthPt : maxWidthPt;
   const scaleX = drawWidthPt / totalModules;
@@ -295,7 +299,7 @@ function generateLabelsPdfBuffer(items, settingsMap = {}, options = {}) {
       const showSizeColour = settingsMap.label_show_size_colour !== 'false';
       const showBarcodeNum = settingsMap.label_show_barcode_number !== 'false';
       const showPrice = settingsMap.label_show_price !== 'false';
-      const shopName = settingsMap.shop_name || 'KRISHNA COLLECTION';
+      const shopName = settingsMap.shop_name || 'BEAUTY & MORE';
 
       const flatLabels = [];
       for (const item of items) {
@@ -338,18 +342,19 @@ function generateLabelsPdfBuffer(items, settingsMap = {}, options = {}) {
 
           if (calibration) {
             // Draw exact label border outline & corner ticks for gap/offset alignment
+            const boxH = Math.max(8, Math.min(labelH, pageH - ly - 0.25));
             doc
               .save()
               .lineWidth(0.5)
               .strokeColor('#000000')
-              .rect(lx, ly, labelW, labelH)
+              .rect(lx, ly, labelW, boxH)
               .stroke()
               .restore();
           }
 
           const padX = 2.5;
           const innerW = labelW - padX * 2;
-          let cursorY = ly + (isMini ? 1.2 : 2.5);
+          let cursorY = ly + (isMini ? 1.0 : 2.5);
 
           if (showShop && !isMini) {
             doc
@@ -383,7 +388,7 @@ function generateLabelsPdfBuffer(items, settingsMap = {}, options = {}) {
                 align: 'center',
                 lineBreak: false,
               });
-            cursorY += isMini ? 6.2 : 7.8;
+            cursorY += isMini ? 6.0 : 7.8;
           } else if (showSizeColour && sizeColour && isMini) {
             doc
               .font('Helvetica')
@@ -394,7 +399,7 @@ function generateLabelsPdfBuffer(items, settingsMap = {}, options = {}) {
                 align: 'center',
                 lineBreak: false,
               });
-            cursorY += 6.2;
+            cursorY += 6.0;
           }
 
           if (!isMini && showSizeColour && sizeColour) {
@@ -410,28 +415,32 @@ function generateLabelsPdfBuffer(items, settingsMap = {}, options = {}) {
             cursorY += 7.2;
           }
 
-          const numH = showBarcodeNum ? (isMini ? 6.2 : 7.5) : 0;
-          const priceH = showPrice ? (isMini ? 7.4 : 9) : 0;
-          const footerHeight = numH + priceH + 1.5;
-          const maxBarsH = isMini ? 7 * MM_TO_PT : 22; // ~7mm on 35x15
-          const availableBarcodeH = Math.max(10, ly + labelH - cursorY - footerHeight);
+          const numH = showBarcodeNum ? (isMini ? 6.0 : 7.5) : 0;
+          const priceH = showPrice ? (isMini ? 8.5 : 9.5) : 0;
+          const gapBelowBars = isMini ? 0.8 : 1.0;
+          const footerHeight = numH + priceH + gapBelowBars;
+          const maxBottomY = Math.min(pageH - 0.3, ly + labelH);
+          const maxBarsH = isMini ? 4.5 * MM_TO_PT : 18; // Compact barcode bars only (keeps text/numbers full size)
+          const availableBarcodeH = Math.max(8, maxBottomY - cursorY - footerHeight);
           const barcodeH = Math.min(availableBarcodeH, maxBarsH);
           const barcodeValue = item.barcode || item.piece_barcode;
 
           drawCode128OnPdf(doc, barcodeValue, lx, cursorY, labelW, barcodeH, settingsMap);
-          cursorY += barcodeH + 1;
+          cursorY += barcodeH + gapBelowBars;
 
           if (showBarcodeNum) {
             doc
               .font('Helvetica')
-              .fontSize(isMini ? 6 : 6.2)
-              .fillColor('#000000')
-              .text(String(barcodeValue), lx + padX, cursorY, {
-                width: innerW,
-                align: 'center',
-                lineBreak: false,
-              });
-            cursorY += numH;
+              .fontSize(isMini ? 5.8 : 6.2)
+              .fillColor('#000000');
+            const numLineH = doc.currentLineHeight(true);
+            const numY = Math.min(cursorY, pageH - numLineH - (showPrice ? priceH : 0.2));
+            doc.text(String(barcodeValue), lx + padX, numY, {
+              width: innerW,
+              align: 'center',
+              lineBreak: false,
+            });
+            cursorY = numY + numH;
           }
 
           if (showPrice) {
@@ -443,13 +452,15 @@ function generateLabelsPdfBuffer(items, settingsMap = {}, options = {}) {
                 : `Rs.${priceVal}`;
             doc
               .font('Helvetica-Bold')
-              .fontSize(isMini ? 7 : 7.2)
-              .fillColor('#000000')
-              .text(priceStr, lx + padX, cursorY, {
-                width: innerW,
-                align: 'center',
-                lineBreak: false,
-              });
+              .fontSize(isMini ? 6.8 : 7.2)
+              .fillColor('#000000');
+            const priceLineH = doc.currentLineHeight(true);
+            const priceY = Math.min(cursorY, pageH - priceLineH - 0.2);
+            doc.text(priceStr, lx + padX, priceY, {
+              width: innerW,
+              align: 'center',
+              lineBreak: false,
+            });
           }
         }
       }

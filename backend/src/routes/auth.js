@@ -61,7 +61,7 @@ function getPublicUiSettings(db) {
   const map = {};
   for (const r of rows) map[r.key] = r.value;
   return {
-    shop_name: map.shop_name || 'KRISHNA COLLECTION',
+    shop_name: map.shop_name || 'BEAUTY & MORE',
     auto_lock_minutes: Number(map.auto_lock_minutes ?? 15),
     allow_staff_returns_with_admin_pin: map.allow_staff_returns_with_admin_pin === 'true',
     gst_enabled: map.gst_enabled !== 'false',
@@ -219,7 +219,7 @@ router.post('/forgot/request-otp', otpSendRateLimiter, async (req, res) => {
     try {
       await whatsappService.sendMessage({
         phone: adminPhone,
-        text: `Krishna Collection Admin Password Reset OTP: ${otp}. Valid for 10 minutes. Do not share with anyone.`,
+        text: `Beauty & More Admin Password Reset OTP: ${otp}. Valid for 10 minutes. Do not share with anyone.`,
       });
     } catch (err) {
       return res.status(502).json({ error: `Failed to send WhatsApp OTP: ${err.message}` });

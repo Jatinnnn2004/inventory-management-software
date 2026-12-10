@@ -7,7 +7,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [config, setConfig] = useState({
-    shop_name: 'KRISHNA COLLECTION',
+    shop_name: 'BEAUTY & MORE',
     auto_lock_minutes: 15,
     allow_staff_returns_with_admin_pin: false,
     gst_enabled: true,

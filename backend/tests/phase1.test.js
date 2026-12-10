@@ -23,7 +23,7 @@ test('Phase 1: Schema, Seed, Auth, Forced Password Change, Roles & Utils', async
     assert.equal(types[2].barcode_prefix, 'KU');
 
     const shopSetting = db.prepare(`SELECT value FROM settings WHERE key = 'shop_name'`).get();
-    assert.equal(shopSetting.value, 'KRISHNA COLLECTION');
+    assert.equal(shopSetting.value, 'BEAUTY & MORE');
   });
 
   let adminToken = '';

@@ -801,6 +801,7 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
 
   // Manufacturer-barcode scan-first flow (Cosmetics)
   const barcodeRef = useRef(null);
+  const variantBarcodeRefs = useRef({});
   const [barcode, setBarcode] = useState('');
   const [barcodeChecked, setBarcodeChecked] = useState(false);
   const [existingMatch, setExistingMatch] = useState(null);
@@ -848,10 +849,21 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
     setBarcode('');
     setBarcodeChecked(false);
     setExistingMatch(null);
+    setVariants([]);
     if (selectedType?.has_manufacturer_barcode) {
       setTimeout(() => barcodeRef.current?.focus(), 60);
     }
   }, [selectedTypeId]);
+
+  const focusVariantBarcode = (idx) => {
+    setTimeout(() => {
+      const el = variantBarcodeRefs.current[idx];
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    }, 20);
+  };
 
   const handleQuickAddSupplier = async () => {
     if (!newSupName.trim()) return toast.error('Supplier name is required');
@@ -908,20 +920,35 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
       if (err.response?.status === 404) {
         setExistingMatch(null);
         setBarcodeChecked(true);
-        if (selectedType?.has_variants) {
+        if (selectedType?.has_variants || selectedType?.has_manufacturer_barcode) {
+          const isCosm = Boolean(selectedType?.has_manufacturer_barcode);
+          let focusTop = !isCosm;
           setVariants((prev) => {
             if (prev.some((x) => String(x.barcode || '').trim() === code)) {
-              toast('This QR / barcode is already in a variant row below');
+              toast('This barcode / QR is already in a row below');
               return prev;
             }
             const emptyIdx = prev.findIndex((x) => !String(x.barcode || '').trim());
             if (emptyIdx >= 0) {
               return prev.map((x, i) => (i === emptyIdx ? { ...x, barcode: code } : x));
             }
+            if (isCosm && prev.length === 0) {
+              return [
+                { size: '', colour: '', barcode: code, stock_qty: 1 },
+                { size: '', colour: '', barcode: '', stock_qty: 1 },
+              ];
+            }
             return [...prev, { size: '', colour: '', barcode: code, stock_qty: 1 }];
           });
           setBarcode('');
-          toast.success(`QR "${code}" added to variant row — fill size, colour & stock below`);
+          if (isCosm) {
+            toast.success(`Barcode "${code}" added — scan more barcodes below or fill product details`);
+          } else {
+            toast.success(`QR "${code}" added to variant row — fill size, colour & stock below`);
+          }
+          if (focusTop) {
+            setTimeout(() => barcodeRef.current?.focus(), 20);
+          }
         } else {
           toast('New barcode — enter product details below', { icon: '✨' });
         }
@@ -1012,6 +1039,30 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
       toast.error('Add at least one size/colour variant');
       return null;
     }
+    const nonEmptyCosmeticVariants = selectedType?.has_manufacturer_barcode
+      ? variants
+          .filter((v) => String(v.barcode || '').trim())
+          .map((v) => ({
+            ...v,
+            barcode: String(v.barcode).trim(),
+            batch_no: v.batch_no ?? batchNo.trim(),
+            expiry_date: v.expiry_date ?? expiryDate.trim(),
+          }))
+      : [];
+    if (selectedType?.has_manufacturer_barcode && nonEmptyCosmeticVariants.length === 0 && !barcode.trim()) {
+      toast.error('Scan at least one barcode for this product');
+      return null;
+    }
+    if (nonEmptyCosmeticVariants.length > 0) {
+      const seen = new Set();
+      for (const v of nonEmptyCosmeticVariants) {
+        if (seen.has(v.barcode)) {
+          toast.error(`Duplicate barcode "${v.barcode}" in rows`);
+          return null;
+        }
+        seen.add(v.barcode);
+      }
+    }
     return {
       _label: `${name.trim()} (${selectedType?.name || ''})`,
       product_type_id: Number(selectedTypeId),
@@ -1034,7 +1085,9 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
       expiry_date: expiryDate.trim(),
       variants: selectedType?.has_variants
         ? variants.map((v) => ({ ...v, barcode: v.barcode ? String(v.barcode).trim() : undefined }))
-        : undefined,
+        : selectedType?.has_manufacturer_barcode && nonEmptyCosmeticVariants.length > 0
+          ? nonEmptyCosmeticVariants
+          : undefined,
     };
   };
 
@@ -1262,8 +1315,10 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                     value={barcode}
                     onChange={(e) => {
                       setBarcode(e.target.value);
-                      setBarcodeChecked(false);
-                      setExistingMatch(null);
+                      if (existingMatch || variants.length === 0) {
+                        setBarcodeChecked(false);
+                        setExistingMatch(null);
+                      }
                     }}
                     placeholder={
                       isCosmeticFlow
@@ -1433,16 +1488,18 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
 
                 {!isVariantFlow && (
                   <>
-                    <div className="form-group">
-                      <label>Opening Stock Qty</label>
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        value={stockQty}
-                        onChange={(e) => setStockQty(e.target.value)}
-                      />
-                    </div>
+                    {!(isCosmeticFlow && variants.length > 0) && (
+                      <div className="form-group">
+                        <label>Opening Stock Qty</label>
+                        <input
+                          className="input"
+                          type="number"
+                          min={0}
+                          value={stockQty}
+                          onChange={(e) => setStockQty(e.target.value)}
+                        />
+                      </div>
+                    )}
                     {!isCosmeticFlow && (
                       <div className="form-group">
                         <label>Existing Barcode / QR (optional)</label>
@@ -1478,31 +1535,42 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                 )}
               </div>
 
-              {isVariantFlow && (
+              {(isVariantFlow || isCosmeticFlow) && (
                 <div className="card-soft mt-3">
                   <div className="flex-between mb-2">
-                    <strong>Size &amp; Colour Variants ({variants.length})</strong>
+                    <strong>
+                      {isCosmeticFlow
+                        ? `Scanned Barcodes / Pieces (${variants.filter((v) => String(v.barcode || '').trim()).length})`
+                        : `Size & Colour Variants (${variants.length})`}
+                    </strong>
                     <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => setShowBulkGrid((v) => !v)}
-                      >
-                        <Grid size={14} /> Bulk Create Variants
-                      </button>
+                      {isVariantFlow && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setShowBulkGrid((v) => !v)}
+                        >
+                          <Grid size={14} /> Bulk Create Variants
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        onClick={() =>
-                          setVariants((prev) => [...prev, { size: '', colour: '', stock_qty: 1 }])
-                        }
+                        onClick={() => {
+                          const nextIdx = variants.length;
+                          setVariants((prev) => [...prev, { size: '', colour: '', barcode: '', stock_qty: 1 }]);
+                          focusVariantBarcode(nextIdx);
+                        }}
                       >
-                        <Plus size={14} /> Add Variant Row
+                        <Plus size={14} /> {isCosmeticFlow ? 'Add Barcode Row' : 'Add Variant Row'}
                       </button>
                     </div>
                   </div>
+                  <div className="text-muted mb-2" style={{ fontSize: 12 }}>
+                    Tip: Click a barcode field and scan continuously — pressing Enter automatically shifts to the next row.
+                  </div>
 
-                  {showBulkGrid && (
+                  {isVariantFlow && showBulkGrid && (
                     <div className="card mb-3" style={{ background: '#fff' }}>
                       <div className="mb-2">
                         <strong style={{ fontSize: 12 }}>Select Sizes:</strong>
@@ -1626,9 +1694,9 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                       <table>
                         <thead>
                           <tr>
-                            <th>Size</th>
-                            <th>Colour</th>
-                            <th>Existing Barcode / QR (optional)</th>
+                            <th>{isCosmeticFlow ? 'Shade / Size (opt.)' : 'Size'}</th>
+                            <th>{isCosmeticFlow ? 'Colour / Tone (opt.)' : 'Colour'}</th>
+                            <th>{isCosmeticFlow ? 'Barcode * (scan regularly)' : 'Existing Barcode / QR (optional)'}</th>
                             <th>Stock Qty</th>
                             <th></th>
                           </tr>
@@ -1640,7 +1708,7 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                                 <input
                                   className="input"
                                   value={v.size}
-                                  placeholder="e.g. 34B"
+                                  placeholder={isCosmeticFlow ? 'e.g. Ivory 110' : 'e.g. 34B'}
                                   onChange={(e) =>
                                     setVariants((p) =>
                                       p.map((x, i) => (i === idx ? { ...x, size: e.target.value } : x))
@@ -1662,11 +1730,35 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                               </td>
                               <td>
                                 <input
+                                  ref={(el) => {
+                                    variantBarcodeRefs.current[idx] = el;
+                                  }}
                                   className="input"
                                   value={v.barcode || ''}
-                                  placeholder="Scan QR or auto"
+                                  placeholder={isCosmeticFlow ? 'Scan barcode & Enter' : 'Scan QR or auto'}
                                   onKeyDown={(e) => {
-                                    if (e.key === 'Enter') e.preventDefault();
+                                    if (e.key !== 'Enter') return;
+                                    e.preventDefault();
+                                    const currentCode = String(v.barcode || '').trim();
+                                    if (currentCode) {
+                                      const dupIdx = variants.findIndex(
+                                        (x, i) => i !== idx && String(x.barcode || '').trim() === currentCode
+                                      );
+                                      if (dupIdx >= 0) {
+                                        toast.error(`Barcode "${currentCode}" already exists in row ${dupIdx + 1}`);
+                                        focusVariantBarcode(idx);
+                                        return;
+                                      }
+                                    }
+                                    if (idx + 1 < variants.length) {
+                                      focusVariantBarcode(idx + 1);
+                                    } else if (isCosmeticFlow && currentCode) {
+                                      setVariants((prev) => [
+                                        ...prev,
+                                        { size: '', colour: '', barcode: '', stock_qty: 1 },
+                                      ]);
+                                      focusVariantBarcode(idx + 1);
+                                    }
                                   }}
                                   onChange={(e) =>
                                     setVariants((p) =>
@@ -1765,6 +1857,7 @@ function EditProductModal({ product, productTypes, isAdmin, onClose, onSaved }) 
       : ''
   );
   const [variants, setVariants] = useState(product.variants || []);
+  const editVariantBarcodeRefs = useRef({});
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -1874,11 +1967,22 @@ function EditProductModal({ product, productTypes, isAdmin, onClose, onSaved }) 
                       <tr key={v.id || idx}>
                         <td>
                           <input
+                            ref={(el) => {
+                              editVariantBarcodeRefs.current[idx] = el;
+                            }}
                             className="input"
                             value={v.barcode || ''}
                             placeholder="Scan QR or Auto"
                             onKeyDown={(e) => {
-                              if (e.key === 'Enter') e.preventDefault();
+                              if (e.key !== 'Enter') return;
+                              e.preventDefault();
+                              if (idx + 1 < variants.length) {
+                                const nextEl = editVariantBarcodeRefs.current[idx + 1];
+                                if (nextEl) {
+                                  nextEl.focus();
+                                  nextEl.select();
+                                }
+                              }
                             }}
                             onChange={(e) =>
                               setVariants((p) =>

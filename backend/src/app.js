@@ -36,7 +36,7 @@ function createApp(options = {}) {
   app.use('/uploads', express.static(uploadsDir));
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, shop: 'Krishna Collection' });
+    res.json({ ok: true, shop: 'Beauty & More' });
   });
 
   app.use('/api/auth', authRoutes);

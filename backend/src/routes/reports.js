@@ -481,7 +481,8 @@ router.get('/:type', authenticate, requireRole('admin'), (req, res, next) => {
         res.send(Buffer.concat(chunks));
       });
 
-      doc.font('Helvetica-Bold').fontSize(15).text('KRISHNA COLLECTION', { align: 'center' });
+      const shopRow = db.prepare(`SELECT value FROM settings WHERE key = 'shop_name'`).get();
+      doc.font('Helvetica-Bold').fontSize(15).text(shopRow?.value || 'BEAUTY & MORE', { align: 'center' });
       doc.fontSize(12).text(payload.title, { align: 'center' });
       if (from || to) {
         doc.font('Helvetica').fontSize(9).text(`Period: ${from || 'Start'} to ${to || 'Today'}`, {

@@ -6,7 +6,7 @@ const { runMigrations } = require('./migrations');
 const { ensureRuntimeEnvironment, loadClientConfig, getUploadsDir } = require('../utils/appPaths');
 
 const DEFAULT_SETTINGS = {
-  shop_name: 'KRISHNA COLLECTION',
+  shop_name: 'BEAUTY & MORE',
   shop_sub_heading: 'Cosmetics • Artificial Jewellery • Undergarments',
   shop_address_line1: 'Main Market Road',
   shop_address_line2: 'Near City Chowk',
