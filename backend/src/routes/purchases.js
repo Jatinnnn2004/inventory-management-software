@@ -454,9 +454,9 @@ router.post('/merged', authenticate, requireInventoryAddPermission, (req, res) =
       const pRes = db
         .prepare(
           `INSERT INTO products (
-            product_type_id, name, brand, category, fabric, item_code, description,
+            product_type_id, name, brand, category, fabric, item_code, hsn_code, description,
             image_path, cost_price, mrp, selling_price, gst_rate_override, low_stock_alert, is_active
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
         )
         .run(
           productTypeId,
@@ -465,6 +465,7 @@ router.post('/merged', authenticate, requireInventoryAddPermission, (req, res) =
           String(line.category || '').trim(),
           String(line.fabric || '').trim(),
           String(line.item_code || '').trim(),
+          String(line.hsn_code || '').trim(),
           String(line.description || '').trim(),
           String(line.image_path || '').trim(),
           unitCostExclGst,

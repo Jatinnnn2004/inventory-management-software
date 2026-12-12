@@ -169,7 +169,7 @@ router.get('/pos-search', authenticate, (req, res) => {
 
   let sql = `
     SELECT v.*,
-           p.name AS product_name, p.brand, p.category, p.fabric, p.item_code,
+           p.name AS product_name, p.brand, p.category, p.fabric, p.item_code, p.hsn_code,
            p.product_type_id, p.gst_rate_override, p.image_path,
            pt.name AS type_name, pt.slug AS type_slug, pt.has_manufacturer_barcode,
            pt.has_variants, pt.default_gst_pct, pt.slab_enabled, pt.slab_threshold,
@@ -250,11 +250,11 @@ router.get('/', authenticate, requireInventoryPermission('staff_can_view_invento
   }
   if (q) {
     sql += ` AND (
-      LOWER(p.name) LIKE ? OR LOWER(p.brand) LIKE ? OR LOWER(p.category) LIKE ? OR LOWER(p.item_code) LIKE ?
+      LOWER(p.name) LIKE ? OR LOWER(p.brand) LIKE ? OR LOWER(p.category) LIKE ? OR LOWER(p.item_code) LIKE ? OR LOWER(p.hsn_code) LIKE ?
       OR EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND (LOWER(pv.barcode) LIKE ? OR LOWER(pv.size) LIKE ? OR LOWER(pv.colour) LIKE ?))
     )`;
     const like = `%${q}%`;
-    params.push(like, like, like, like, like, like, like);
+    params.push(like, like, like, like, like, like, like, like);
   }
   sql += ` ORDER BY p.id DESC`;
 
@@ -414,9 +414,9 @@ router.post('/', authenticate, requireInventoryPermission('staff_can_add_invento
     const prodInfo = db
       .prepare(
         `INSERT INTO products (
-          product_type_id, name, brand, category, fabric, item_code, description,
+          product_type_id, name, brand, category, fabric, item_code, hsn_code, description,
           image_path, cost_price, mrp, selling_price, gst_rate_override, low_stock_alert, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
       )
       .run(
         productTypeId,
@@ -425,6 +425,7 @@ router.post('/', authenticate, requireInventoryPermission('staff_can_add_invento
         String(b.category || '').trim(),
         String(b.fabric || '').trim(),
         String(b.item_code || '').trim(),
+        String(b.hsn_code || '').trim(),
         String(b.description || '').trim(),
         String(b.image_path || '').trim(),
         baseCost,
@@ -536,6 +537,7 @@ router.put('/:id', authenticate, requireInventoryPermission('staff_can_edit_inve
         category = ?,
         fabric = ?,
         item_code = ?,
+        hsn_code = ?,
         description = ?,
         image_path = ?,
         cost_price = ?,
@@ -553,6 +555,7 @@ router.put('/:id', authenticate, requireInventoryPermission('staff_can_edit_inve
       b.category !== undefined ? String(b.category).trim() : existing.category,
       b.fabric !== undefined ? String(b.fabric).trim() : existing.fabric,
       b.item_code !== undefined ? String(b.item_code).trim() : existing.item_code,
+      b.hsn_code !== undefined ? String(b.hsn_code).trim() : existing.hsn_code,
       b.description !== undefined ? String(b.description).trim() : existing.description,
       b.image_path !== undefined ? String(b.image_path).trim() : existing.image_path,
       isAdmin && b.cost_price !== undefined ? Number(b.cost_price) : existing.cost_price,

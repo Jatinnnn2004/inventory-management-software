@@ -44,7 +44,7 @@ function getReportPayload(db, type, { from, to }) {
   if (type === 'inventory') {
     const rows = db
       .prepare(
-        `SELECT p.name AS product_name, pt.name AS type_name, p.brand, p.category,
+        `SELECT p.name AS product_name, pt.name AS type_name, p.brand, p.category, p.hsn_code,
                 pv.size, pv.colour, pv.barcode, pv.stock_qty, pv.low_stock_alert,
                 pv.cost_price, pv.mrp, pv.selling_price,
                 COALESCE((SELECT SUM(qty_remaining) FROM stock_lots sl WHERE sl.variant_id = pv.id AND sl.bill_type = 'gst' AND sl.deleted_at IS NULL), 0) AS gst_stock,
@@ -71,13 +71,17 @@ function getReportPayload(db, type, { from, to }) {
     return { title: 'Inventory & Stock Valuation (Size/Colour & Lots)', rows, summary };
   }
 
-  if (type === 'pnl') {
+  if (type === 'pnl' || type === 'balance-sheet') {
     const sParams = [];
     const sWhere = buildDateFilter('s.created_at', from, to, sParams);
     const salesAgg = db
       .prepare(
         `SELECT COALESCE(SUM(s.grand_total), 0) AS gross_sales,
                 COALESCE(SUM(s.total_gst), 0) AS output_gst,
+                COALESCE(SUM(s.net_paid), 0) AS net_collected,
+                COALESCE(SUM(s.split_cash), 0) AS cash_collected,
+                COALESCE(SUM(s.split_upi), 0) AS upi_collected,
+                COALESCE(SUM(s.split_card), 0) AS card_collected,
                 COALESCE(SUM(
                   COALESCE(
                     (SELECT SUM(sil.qty_allocated * sil.unit_cost)
@@ -96,6 +100,7 @@ function getReportPayload(db, type, { from, to }) {
     const returnsAgg = db
       .prepare(
         `SELECT COALESCE(SUM(sr.refund_amount), 0) AS total_returns,
+                COALESCE(SUM(CASE WHEN sr.refund_method = 'refund' THEN sr.refund_amount ELSE 0 END), 0) AS cash_refunds,
                 COALESCE(SUM(sr.gst_reversed), 0) AS gst_reversed,
                 COALESCE(SUM(CASE WHEN sr.return_type = 'usage' THEN COALESCE(si.cost_price, 0) * sr.qty ELSE 0 END), 0) AS usage_cost_restored,
                 COALESCE(SUM(CASE WHEN sr.return_type = 'wastage' THEN COALESCE(si.cost_price, 0) * sr.qty ELSE 0 END), 0) AS wastage_loss
@@ -113,35 +118,121 @@ function getReportPayload(db, type, { from, to }) {
       )
       .get(...cParams);
 
+    const eParams = [];
+    const eWhere = buildDateFilter('expense_date', from, to, eParams);
+    const expenseByCategory = db
+      .prepare(
+        `SELECT COALESCE(NULLIF(TRIM(category), ''), 'General') AS category,
+                COUNT(*) AS entries,
+                round(COALESCE(SUM(amount), 0), 2) AS total
+         FROM expenses
+         WHERE deleted_at IS NULL ${eWhere}
+         GROUP BY COALESCE(NULLIF(TRIM(category), ''), 'General')
+         ORDER BY total DESC`
+      )
+      .all(...eParams);
+    const operatingExpenses = round2(expenseByCategory.reduce((s, r) => s + Number(r.total || 0), 0));
+
     const netSalesInclGst = round2(salesAgg.gross_sales - returnsAgg.total_returns);
     const netGst = round2(salesAgg.output_gst - returnsAgg.gst_reversed);
     const netRevenueExclGst = round2(netSalesInclGst - netGst);
     const netCogs = round2(salesAgg.gross_cogs - returnsAgg.usage_cost_restored);
     const grossProfit = round2(netRevenueExclGst - netCogs);
-    const netProfit = round2(grossProfit - commAgg.net_commission);
+    const netProfit = round2(grossProfit - commAgg.net_commission - operatingExpenses);
+
+    if (type === 'pnl') {
+      const rows = [
+        { metric: 'Gross Sales (Incl. GST)', amount: round2(salesAgg.gross_sales) },
+        { metric: 'Less: Sales Returns & Exchanges', amount: -round2(returnsAgg.total_returns) },
+        { metric: 'Net Sales (Incl. GST)', amount: netSalesInclGst },
+        { metric: 'Less: Net GST Collected', amount: -netGst },
+        { metric: 'Net Revenue (Excl. GST)', amount: netRevenueExclGst },
+        { metric: 'Cost of Goods Sold (Net of Restocks)', amount: -netCogs },
+        { metric: 'Included Wastage Return Loss (Cost)', amount: round2(returnsAgg.wastage_loss) },
+        { metric: 'Gross Profit', amount: grossProfit },
+        { metric: 'Less: Net Staff Commissions', amount: -round2(commAgg.net_commission) },
+        { metric: 'Less: Shop Operating Expenses', amount: -operatingExpenses },
+        { metric: 'Net Profit', amount: netProfit },
+      ];
+      return {
+        title: 'Profit & Loss Report',
+        rows,
+        summary: {
+          net_sales: netSalesInclGst,
+          net_revenue_excl_gst: netRevenueExclGst,
+          net_cogs: netCogs,
+          wastage_loss: round2(returnsAgg.wastage_loss),
+          net_commission: round2(commAgg.net_commission),
+          operating_expenses: operatingExpenses,
+          net_profit: netProfit,
+        },
+      };
+    }
+
+    const pParams = [];
+    const pWhere = buildDateFilter('purchase_date', from, to, pParams);
+    const purchaseAgg = db
+      .prepare(
+        `SELECT COALESCE(SUM(total_amount), 0) AS total_purchases,
+                COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE amount_paid END), 0) AS purchases_paid
+         FROM purchases
+         WHERE deleted_at IS NULL ${pWhere}`
+      )
+      .get(...pParams);
+
+    const stockValuation = round2(
+      db
+        .prepare(
+          `SELECT COALESCE(SUM(qty_remaining * unit_cost), 0) AS val
+           FROM stock_lots WHERE deleted_at IS NULL AND qty_remaining > 0`
+        )
+        .get().val
+    );
+    const creditLiability = round2(
+      db.prepare(`SELECT COALESCE(SUM(balance), 0) AS bal FROM customer_credits WHERE balance > 0`).get().bal
+    );
+
+    const totalIncome = netSalesInclGst;
+    const totalOutflows = round2(
+      operatingExpenses + Number(commAgg.net_commission || 0) + Number(purchaseAgg.purchases_paid || 0) + Number(returnsAgg.cash_refunds || 0)
+    );
+    const netBalance = round2(Number(salesAgg.net_collected || 0) - totalOutflows);
 
     const rows = [
-      { metric: 'Gross Sales (Incl. GST)', amount: round2(salesAgg.gross_sales) },
-      { metric: 'Less: Sales Returns & Exchanges', amount: -round2(returnsAgg.total_returns) },
-      { metric: 'Net Sales (Incl. GST)', amount: netSalesInclGst },
-      { metric: 'Less: Net GST Collected', amount: -netGst },
-      { metric: 'Net Revenue (Excl. GST)', amount: netRevenueExclGst },
-      { metric: 'Cost of Goods Sold (Net of Restocks)', amount: -netCogs },
-      { metric: 'Included Wastage Return Loss (Cost)', amount: round2(returnsAgg.wastage_loss) },
-      { metric: 'Gross Profit', amount: grossProfit },
-      { metric: 'Less: Net Staff Commissions', amount: -round2(commAgg.net_commission) },
-      { metric: 'Net Profit', amount: netProfit },
+      { section: 'INCOME', particular: 'Gross Sales Revenue (Incl. GST)', income: round2(salesAgg.gross_sales), expense: 0 },
+      { section: 'INCOME', particular: '  - Cash Collected', income: round2(salesAgg.cash_collected), expense: 0 },
+      { section: 'INCOME', particular: '  - UPI Collected', income: round2(salesAgg.upi_collected), expense: 0 },
+      { section: 'INCOME', particular: '  - Card Collected', income: round2(salesAgg.card_collected), expense: 0 },
+      { section: 'INCOME', particular: 'Less: Sales Returns & Exchanges', income: -round2(returnsAgg.total_returns), expense: 0 },
+      { section: 'INCOME', particular: 'Total Net Sales Income', income: totalIncome, expense: 0 },
+      ...expenseByCategory.map((ec) => ({
+        section: 'EXPENSE',
+        particular: `Shop Expense — ${ec.category} (${ec.entries})`,
+        income: 0,
+        expense: round2(ec.total),
+      })),
+      { section: 'EXPENSE', particular: 'Total Shop Operating Expenses', income: 0, expense: operatingExpenses },
+      { section: 'EXPENSE', particular: 'Staff Commissions', income: 0, expense: round2(commAgg.net_commission) },
+      { section: 'EXPENSE', particular: 'Stock Purchases Paid', income: 0, expense: round2(purchaseAgg.purchases_paid) },
+      { section: 'EXPENSE', particular: 'Cash Refunds Given (Returns)', income: 0, expense: round2(returnsAgg.cash_refunds) },
+      { section: 'SUMMARY', particular: 'Total Expenses & Outflows', income: 0, expense: totalOutflows },
+      { section: 'SUMMARY', particular: 'Net Cashflow Balance (Collected - Outflows)', income: netBalance >= 0 ? netBalance : 0, expense: netBalance < 0 ? Math.abs(netBalance) : 0 },
+      { section: 'SUMMARY', particular: 'Net Profit (After COGS, Commissions & Shop Expenses)', income: netProfit >= 0 ? netProfit : 0, expense: netProfit < 0 ? Math.abs(netProfit) : 0 },
+      { section: 'POSITION', particular: 'Closing Stock Value (at Cost)', income: stockValuation, expense: 0 },
+      { section: 'POSITION', particular: 'Customer Store Credit Liability', income: 0, expense: creditLiability },
     ];
+
     return {
-      title: 'Profit & Loss Report',
+      title: 'Balance Sheet (Income & Expenses)',
       rows,
       summary: {
-        net_sales: netSalesInclGst,
-        net_revenue_excl_gst: netRevenueExclGst,
-        net_cogs: netCogs,
-        wastage_loss: round2(returnsAgg.wastage_loss),
-        net_commission: round2(commAgg.net_commission),
+        total_income: totalIncome,
+        shop_expenses: operatingExpenses,
+        purchases_paid: round2(purchaseAgg.purchases_paid),
+        total_expenses_outflows: totalOutflows,
+        net_balance: netBalance,
         net_profit: netProfit,
+        closing_stock_cost: stockValuation,
       },
     };
   }

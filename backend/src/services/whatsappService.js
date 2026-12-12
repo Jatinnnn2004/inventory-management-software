@@ -1,6 +1,6 @@
 const path = require('path');
 const fs = require('fs');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const QRCode = require('qrcode');
 const { getDb } = require('../db/connection');
 const { normalizePhone } = require('../utils/phone');
@@ -86,14 +86,28 @@ class WhatsAppService {
     const authDir = getAuthDir();
     const sessionDir = path.join(authDir, 'session');
     try {
-      if (process.platform !== 'win32') {
+      if (process.platform === 'win32') {
+        const psScript =
+          "$dir = $env:KC_WA_SESSION_DIR; " +
+          'if ($dir) { ' +
+          'Get-CimInstance Win32_Process -Filter "Name = \'chrome.exe\' OR Name = \'msedge.exe\'" | ' +
+          'Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($dir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 } | ' +
+          'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } ' +
+          '}';
+        execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+          env: { ...process.env, KC_WA_SESSION_DIR: sessionDir },
+          stdio: 'ignore',
+          timeout: 5000,
+        });
+      } else {
         // Only target Chromium processes launched specifically for this app's wwebjs_auth directory
         execSync(`pkill -f "${authDir}" || true`, { stdio: 'ignore' });
       }
     } catch {
-      // ignore if pkill is unavailable or no matching processes exist
+      // ignore if process lookup fails or no matching processes exist
     }
     for (const lockName of [
+      'lockfile',
       'SingletonLock',
       'SingletonCookie',
       'SingletonSocket',

@@ -14,6 +14,7 @@ const whatsappRoutes = require('./routes/whatsapp');
 const { router: salesReturnsRoutes } = require('./routes/salesReturns');
 const customerRoutes = require('./routes/customers');
 const employeeRoutes = require('./routes/employees');
+const expenseRoutes = require('./routes/expenses');
 const reportRoutes = require('./routes/reports');
 const importExportRoutes = require('./routes/importExport');
 const trashRoutes = require('./routes/trash');
@@ -51,6 +52,7 @@ function createApp(options = {}) {
   app.use('/api/sales-returns', salesReturnsRoutes);
   app.use('/api/customers', customerRoutes);
   app.use('/api/employees', employeeRoutes);
+  app.use('/api/expenses', expenseRoutes);
   app.use('/api/reports', reportRoutes);
   app.use('/api/import-export', importExportRoutes);
   app.use('/api/trash', trashRoutes);

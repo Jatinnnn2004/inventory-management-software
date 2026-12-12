@@ -267,6 +267,7 @@ function runMigrations(db = getDb()) {
       category TEXT DEFAULT '',
       fabric TEXT DEFAULT '',
       item_code TEXT DEFAULT '',
+      hsn_code TEXT DEFAULT '',
       description TEXT DEFAULT '',
       image_path TEXT DEFAULT '',
       cost_price REAL NOT NULL DEFAULT 0,
@@ -682,6 +683,22 @@ function runMigrations(db = getDb()) {
       details_json TEXT DEFAULT '{}',
       created_at TEXT DEFAULT (datetime('now', 'localtime'))
     );
+
+    CREATE TABLE IF NOT EXISTS expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      expense_date TEXT NOT NULL DEFAULT (date('now', 'localtime')),
+      category TEXT NOT NULL DEFAULT 'General',
+      title TEXT NOT NULL,
+      amount REAL NOT NULL DEFAULT 0,
+      payment_mode TEXT NOT NULL DEFAULT 'cash',
+      paid_to TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      deleted_at TEXT,
+      deleted_by INTEGER,
+      created_by INTEGER REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
   `);
 
   addColumnIfMissing(db, 'employees', 'target_amount_override', 'REAL');
@@ -696,6 +713,7 @@ function runMigrations(db = getDb()) {
   addColumnIfMissing(db, 'product_types', 'deleted_at', 'TEXT');
   addColumnIfMissing(db, 'product_types', 'deleted_by', 'INTEGER');
 
+  addColumnIfMissing(db, 'products', 'hsn_code', "TEXT DEFAULT ''");
   addColumnIfMissing(db, 'products', 'deleted_at', 'TEXT');
   addColumnIfMissing(db, 'products', 'deleted_by', 'INTEGER');
 
@@ -760,6 +778,7 @@ function runMigrations(db = getDb()) {
     CREATE INDEX IF NOT EXISTS idx_stock_lots_variant ON stock_lots(variant_id, bill_type);
     CREATE INDEX IF NOT EXISTS idx_sale_item_lots_item ON sale_item_lots(sale_item_id);
     CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, created_at);
+    CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date);
   `);
 
   const v2Done = db

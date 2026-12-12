@@ -34,6 +34,7 @@ router.get('/template', authenticate, requireRole('admin'), (req, res) => {
         brand: 'Jockey',
         category: 'Bra',
         fabric: 'Cotton',
+        hsn_code: '6212',
         size: '34B',
         colour: 'Black',
         barcode: '',
@@ -49,6 +50,7 @@ router.get('/template', authenticate, requireRole('admin'), (req, res) => {
         brand: 'Jockey',
         category: 'Bra',
         fabric: 'Cotton',
+        hsn_code: '6212',
         size: '34B',
         colour: 'Skin',
         barcode: '',
@@ -66,6 +68,7 @@ router.get('/template', authenticate, requireRole('admin'), (req, res) => {
         product_name: 'Lakme 9to5 Primer Matte',
         brand: 'Lakme',
         category: 'Lipstick',
+        hsn_code: '3304',
         barcode: '8901030701234',
         cost: 280,
         mrp: 550,
@@ -83,6 +86,7 @@ router.get('/template', authenticate, requireRole('admin'), (req, res) => {
         product_name: 'Oxidised Pearl Jhumka',
         brand: 'Krishna',
         category: 'Earrings',
+        hsn_code: '7117',
         barcode: '',
         cost: 120,
         mrp: 399,
@@ -160,6 +164,7 @@ function parseAndValidateRows(db, buffer, productType, { autoGenerateBarcodes = 
       brand: String(raw.brand || '').trim(),
       category: String(raw.category || '').trim(),
       fabric: String(raw.fabric || '').trim(),
+      hsn_code: String(raw.hsn_code || raw.hsn || '').trim(),
       size,
       colour,
       barcode,
@@ -275,8 +280,8 @@ router.post('/products/commit', authenticate, requireRole('admin'), upload.singl
         const pInfo = db
           .prepare(
             `INSERT INTO products (
-              product_type_id, name, brand, category, fabric, cost_price, mrp, selling_price, gst_rate_override, low_stock_alert, is_active
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+              product_type_id, name, brand, category, fabric, hsn_code, cost_price, mrp, selling_price, gst_rate_override, low_stock_alert, is_active
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
           )
           .run(
             pt.id,
@@ -284,6 +289,7 @@ router.post('/products/commit', authenticate, requireRole('admin'), upload.singl
             r.brand,
             r.category,
             r.fabric,
+            r.hsn_code,
             r.cost_price,
             r.mrp,
             r.selling_price,
@@ -353,7 +359,7 @@ router.get('/export/:entity', authenticate, requireRole('admin'), (req, res) => 
   if (entity === 'products' || entity === 'inventory') {
     rows = db
       .prepare(
-        `SELECT p.id AS product_id, p.name AS product_name, pt.name AS type, p.brand, p.category, p.fabric,
+        `SELECT p.id AS product_id, p.name AS product_name, pt.name AS type, p.brand, p.category, p.fabric, p.hsn_code,
                 pv.size, pv.colour, pv.barcode, pv.cost_price, pv.mrp, pv.selling_price,
                 pv.stock_qty, pv.low_stock_alert, pv.batch_no, pv.expiry_date
          FROM product_variants pv

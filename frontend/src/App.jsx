@@ -15,6 +15,7 @@ import SalesReturns from './pages/SalesReturns';
 import Customers from './pages/Customers';
 import Employees from './pages/Employees';
 import Dashboard from './pages/Dashboard';
+import Expenses from './pages/Expenses';
 import Reports from './pages/Reports';
 
 function PlaceholderPage({ title }) {
@@ -74,6 +75,7 @@ function ProtectedRoutes() {
             <Route path="/sales" element={<SalesHistory />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="/employees" element={<Employees />} />
+            <Route path="/expenses" element={<Expenses />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/settings" element={<Settings />} />
           </>

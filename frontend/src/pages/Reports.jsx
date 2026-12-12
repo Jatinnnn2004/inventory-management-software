@@ -7,6 +7,7 @@ const REPORT_TYPES = [
   { id: 'sales', label: 'Sales Report' },
   { id: 'gst', label: 'GST (CGST/SGST/IGST)' },
   { id: 'pnl', label: 'Profit & Loss' },
+  { id: 'balance-sheet', label: 'Balance Sheet (Income & Expenses)' },
   { id: 'inventory', label: 'Stock Valuation (Size/Colour)' },
   { id: 'product-sales', label: 'Product-Wise Sales' },
   { id: 'size-sales', label: 'Size-Wise Sales' },

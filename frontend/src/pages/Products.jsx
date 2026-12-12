@@ -375,7 +375,9 @@ export default function Products() {
                       <td>
                         <div style={{ fontWeight: 600 }}>{p.name}</div>
                         <div className="text-muted" style={{ fontSize: 12 }}>
-                          {[p.brand, p.category, p.fabric].filter(Boolean).join(' • ') || '—'}
+                          {[p.brand, p.category, p.fabric, p.hsn_code ? `HSN: ${p.hsn_code}` : '']
+                            .filter(Boolean)
+                            .join(' • ') || '—'}
                         </div>
                       </td>
                       <td>
@@ -814,6 +816,7 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
   const [category, setCategory] = useState('');
   const [fabric, setFabric] = useState('');
   const [itemCode, setItemCode] = useState('');
+  const [hsnCode, setHsnCode] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [costIncludesGst, setCostIncludesGst] = useState(false);
   const [purchaseGstRate, setPurchaseGstRate] = useState('0');
@@ -895,6 +898,7 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
     setCategory('');
     setFabric('');
     setItemCode('');
+    setHsnCode('');
     setCostPrice('');
     setMrp('');
     setSellingPrice('');
@@ -1071,6 +1075,7 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
       category: category.trim(),
       fabric: fabric.trim(),
       item_code: itemCode.trim(),
+      hsn_code: hsnCode.trim(),
       cost_price: Number(costPrice || 0),
       cost_includes_gst: costIncludesGst,
       purchase_gst_rate: Number(purchaseGstRate || 0),
@@ -1402,6 +1407,15 @@ function AddProductModal({ productTypes, isAdmin, onClose, onSaved }) {
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     placeholder={isVariantFlow ? 'Bra / Panty / Briefs / Vest / Thermal' : 'Category'}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>HSN Number</label>
+                  <input
+                    className="input"
+                    value={hsnCode}
+                    onChange={(e) => setHsnCode(e.target.value)}
+                    placeholder="e.g. 3304 (Cosmetics) / 6212 (Garments)"
                   />
                 </div>
                 {isVariantFlow && (
@@ -1848,6 +1862,7 @@ function EditProductModal({ product, productTypes, isAdmin, onClose, onSaved }) 
   const [brand, setBrand] = useState(product.brand || '');
   const [category, setCategory] = useState(product.category || '');
   const [fabric, setFabric] = useState(product.fabric || '');
+  const [hsnCode, setHsnCode] = useState(product.hsn_code || '');
   const [costPrice, setCostPrice] = useState(String(product.cost_price ?? 0));
   const [mrp, setMrp] = useState(String(product.mrp ?? 0));
   const [sellingPrice, setSellingPrice] = useState(String(product.selling_price ?? 0));
@@ -1869,6 +1884,7 @@ function EditProductModal({ product, productTypes, isAdmin, onClose, onSaved }) 
         brand,
         category,
         fabric,
+        hsn_code: hsnCode.trim(),
         mrp: Number(mrp),
         selling_price: Number(sellingPrice),
         gst_rate_override: gstOverride === '' ? null : Number(gstOverride),
@@ -1910,6 +1926,15 @@ function EditProductModal({ product, productTypes, isAdmin, onClose, onSaved }) 
               <div className="form-group">
                 <label>Category</label>
                 <input className="input" value={category} onChange={(e) => setCategory(e.target.value)} />
+              </div>
+              <div className="form-group">
+                <label>HSN Number</label>
+                <input
+                  className="input"
+                  value={hsnCode}
+                  onChange={(e) => setHsnCode(e.target.value)}
+                  placeholder="Enter HSN Number (e.g. 3304)"
+                />
               </div>
               {isAdmin && (
                 <div className="form-group">
